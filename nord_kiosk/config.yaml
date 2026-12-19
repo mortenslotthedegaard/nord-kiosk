@@ -1,0 +1,69 @@
+name: Nord Kiosk
+slug: nord_kiosk
+version: "0.1.0"
+description: Experimental local Chromium touchscreen display for Home Assistant OS (Intel x86-64)
+url: https://github.com/mortenslotthedegaard/nord-kiosk
+arch:
+  - amd64
+startup: application
+boot: manual
+stage: experimental
+init: true
+timeout: 30
+udev: true
+privileged:
+  - SYS_ADMIN
+devices:
+  - /dev/dri/card0
+  - /dev/dri/card1
+  - /dev/dri/renderD128
+  - /dev/dri/renderD129
+  - /dev/tty0
+  - /dev/tty1
+  - /dev/tty8
+  - /dev/input/event0
+  - /dev/input/event1
+  - /dev/input/event2
+  - /dev/input/event3
+  - /dev/input/event4
+  - /dev/input/event5
+  - /dev/input/event6
+  - /dev/input/event7
+  - /dev/input/event8
+  - /dev/input/event9
+  - /dev/input/event10
+  - /dev/input/event11
+  - /dev/input/event12
+  - /dev/input/event13
+  - /dev/input/event14
+  - /dev/input/event15
+  - /dev/input/event16
+  - /dev/input/event17
+  - /dev/input/event18
+  - /dev/input/event19
+  - /dev/input/event20
+  - /dev/input/event21
+  - /dev/input/event22
+  - /dev/input/event23
+  - /dev/input/event24
+  - /dev/input/event25
+options:
+  dashboard_url: "http://homeassistant:8123"
+  display_output: auto
+  resolution: auto
+  refresh_rate: 0
+  gpu_device: auto
+  touch_device: auto
+  keyboard_device: auto
+  software_rendering: false
+  screen_timeout: 0
+schema:
+  dashboard_url: url
+  display_output: str
+  resolution: str
+  refresh_rate: "float(0,240)"
+  gpu_device: "list(auto|card0|card1)"
+  touch_device: str
+  keyboard_device: str
+  software_rendering: bool
+  screen_timeout: "int(0,86400)"

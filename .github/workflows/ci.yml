@@ -1,0 +1,20 @@
+name: Nord Kiosk checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Python tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Build local app image
+        run: docker build --pull --tag nord-kiosk:test ./nord_kiosk
+      - name: Verify installed packages
+        run: |
+          docker run --rm --entrypoint sh nord-kiosk:test -c 'chromium --version && test -x /usr/lib/xorg/Xorg && test -u /usr/lib/chromium/chrome-sandbox && id kiosk'

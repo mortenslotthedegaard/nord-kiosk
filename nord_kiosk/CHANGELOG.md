@@ -1,3 +1,8 @@
+# 0.1.4 (experimental)
+- Request text-input protocol v1 explicitly for experimental desktop-mode Chromium, matching Weston 14 advertised globals.
+- Add offline plain text and numeric input fields to isolate virtual keyboard activation from HA.
+- No additional privileges or changes to stable kiosk mode.
+
 # 0.1.3 (experimental)
 - Default to HTTP port 80 for newer HAOS; preserve explicitly configured URL.
 - Optional debounced touchscreen reconnect recovery via Supervisor Watchdog, no added privileges.

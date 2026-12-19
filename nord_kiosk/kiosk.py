@@ -197,7 +197,8 @@ def browser_args(cfg):
     if cfg["software_rendering"]:
         args.append("--disable-gpu")
     if cfg["desktop_mode"]:
-        args.append("--enable-wayland-ime")
+        args.extend(["--enable-wayland-ime", "--wayland-text-input-version=1"])
+        LOG.info("Desktop mode: requesting Chromium Wayland input method protocol v1")
     return [*args, TEST_URL if cfg["test_screen"] else cfg["dashboard_url"]]
 
 

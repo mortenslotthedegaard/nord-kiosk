@@ -1,6 +1,6 @@
 name: Nord Kiosk
 slug: nord_kiosk
-version: "0.1.3"
+version: "0.1.4"
 description: Experimental local Chromium touchscreen display for Home Assistant OS (Intel x86-64)
 url: https://github.com/mortenslotthedegaard/nord-kiosk
 arch:

@@ -70,6 +70,8 @@ class ConfigurationTests(unittest.TestCase):
         self.assertIn("locking=false", text)
         self.assertIn("keymap_layout=dk", text)
         self.assertIn("--enable-wayland-ime", kiosk.browser_args(cfg))
+        self.assertIn("--wayland-text-input-version=1", kiosk.browser_args(cfg))
+        self.assertNotIn("--wayland-text-input-version=1", kiosk.browser_args(kiosk.validate({})))
     def test_weston_mode(self):
         cfg = kiosk.validate({"resolution": "1920x1080", "refresh_rate": 120})
         text = kiosk.weston_config(cfg, "HDMI-A-1")

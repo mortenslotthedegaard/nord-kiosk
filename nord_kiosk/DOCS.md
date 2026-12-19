@@ -1,4 +1,4 @@
-# Nord Kiosk 0.1.3 – experimental
+# Nord Kiosk 0.1.4 – experimental
 **Before Start:** stop other local display apps, leave Start on boot / Watchdog off, connect HDMI, USB touchscreen and keyboard. Start from the app page, inspect Log from your phone.
 
 Start with defaults. The physical display opens HA. Sign in manually with a dedicated non-admin local user; the session persists inside the app. Do not use an unattended admin account. Nord Dashboard 0.2.0 is currently admin-only, so test the standard HA dashboard first.
@@ -15,3 +15,5 @@ For a black screen, enable **test_screen** and restart; this opens a local blue 
 - First verify ordinary kiosk mode after update. Enable HA app Watchdog before enabling **touch_reconnect**; it detects a changed/reconnected touchscreen using read-only sysfs/udev information, waits for three stable polls and requests a restart of this app by exiting with an error. It does not restart HAOS or grant hardware permissions. If Watchdog is disabled/disarmed, start the app manually. Disable touch_reconnect if restarting loops occur. Hardware test required.
 - **desktop_mode** enables the experimental Weston desktop shell, with hidden panel, unlocked idle mode, native Weston input method and Chromium Wayland IME. It remains optional, with original kiosk shell as default. Test screen_timeout=60, wait, then touch. Try tapping a text field. The physical keyboard layout is Danish; the native on-screen keyboard layout is not guaranteed Danish. Do not select any login credentials until the test display is verified. Reset desktop_mode=false and screen_timeout=0 if it fails.
 - These are experimental options; neither true standby/wake nor on-screen keyboard behavior has been validated on the physical machine. No change to privileges.
+
+In 0.1.4, desktop_mode now explicitly requests Wayland text-input v1. Turn test_screen on with desktop_mode to test plain local text and numeric fields without using real credentials. The native keyboard remains experimental; do not assume Danish layout. Turn test_screen back off after testing.

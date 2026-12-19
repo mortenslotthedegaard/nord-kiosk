@@ -1,4 +1,4 @@
-# Nord Kiosk – 0.1.2 (experimental)
+# Nord Kiosk – 0.1.3 (experimental)
 
 Separate Home Assistant OS app for a local display, focused on Intel x86-64 mini PCs with HDMI and USB HID touch. Uses Debian Chromium and Weston/Wayland; does not alter HAOS, Nord Dashboard or its GitHub repository.
 
@@ -20,13 +20,14 @@ Nord Dashboard 0.2.0 currently declares `panel_admin: true`. A regular HA accoun
 ## Configuration
 | Option | Default | Description |
 |---|---|---|
-| dashboard_url | http://homeassistant:8123 | HA base URL or direct panel path; no credentials, query, token or fragment |
+| dashboard_url | http://homeassistant | HA base URL or direct panel path; no credentials, query, token or fragment |
 | display_output | auto | First connected DRM connector or selected output name from log |
 | resolution | auto | Preferred EDID mode; choose 1920x1080 to set a refresh rate |
 | refresh_rate | 0 | 0 = automatic; request 120 only after basic display works |
 | gpu_device | auto | Select connected DRM card, or card0/card1 |
 | touch_device | auto | Must remain auto (Wayland automatic udev/libinput) |
 | keyboard_device | auto | Must remain auto (Wayland automatic udev/libinput) |
+| test_screen | false | Show offline local rendering and touch test instead of the HA URL |
 | software_rendering | false | Diagnostic fallback without GPU rendering |
 | screen_timeout | 0 | Keep screen awake, or blank via DPMS after a number of seconds |
 
@@ -52,3 +53,12 @@ If blank screen/crash: stop Nord Kiosk using phone, keep start-on-boot/watchdog 
 
 ## Development
 Python standard-library orchestration, package-managed Chromium and Weston, automated unit tests and Docker image build workflow. Source is a new implementation; existing HAOS Kiosk projects are references, not copied source. Hardware integration remains untested. No automatic release/deployment yet. Each release bumps the app version; test upgrades on physical hardware before enabling auto-update.
+
+For a black screen, enable **test_screen** and restart; this opens a local blue test page with a touch button, without contacting HA. If needed, also enable **software_rendering** to isolate GPU rendering. Once the test works, turn test_screen off and set dashboard_url to the same working LAN IP URL used on your phone. Restore software_rendering to false once GPU rendering is verified.
+
+
+### Experimental recovery and display options (0.1.3)
+- Keep the existing working LAN URL and 120 Hz configuration. Fresh HAOS installations default to HTTP port 80; older installs can use :8123 explicitly.
+- First verify ordinary kiosk mode after update. Enable HA app Watchdog before enabling **touch_reconnect**; it detects a changed/reconnected touchscreen using read-only sysfs/udev information, waits for three stable polls and requests a restart of this app by exiting with an error. It does not restart HAOS or grant hardware permissions. If Watchdog is disabled/disarmed, start the app manually. Disable touch_reconnect if restarting loops occur. Hardware test required.
+- **desktop_mode** enables the experimental Weston desktop shell, with hidden panel, unlocked idle mode, native Weston input method and Chromium Wayland IME. It remains optional, with original kiosk shell as default. Test screen_timeout=60, wait, then touch. Try tapping a text field. The physical keyboard layout is Danish; the native on-screen keyboard layout is not guaranteed Danish. Do not select any login credentials until the test display is verified. Reset desktop_mode=false and screen_timeout=0 if it fails.
+- These are experimental options; neither true standby/wake nor on-screen keyboard behavior has been validated on the physical machine. No change to privileges.

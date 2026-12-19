@@ -1,3 +1,11 @@
+# 0.1.3 (experimental)
+- Default to HTTP port 80 for newer HAOS; preserve explicitly configured URL.
+- Optional debounced touchscreen reconnect recovery via Supervisor Watchdog, no added privileges.
+- Optional desktop-shell mode to test native virtual keyboard and standby; Danish physical keymap.
+- Ensure fontconfig configuration and private browser D-Bus session; keep sandbox enabled.
+- Shorten HA readiness probe and log failure type.
+- Add offline local test screen to isolate rendering and touch from HA networking.
+
 # 0.1.2 (experimental)
 - Use Debian Trixie seatd default socket path; keep socket restricted to compositor group.
 

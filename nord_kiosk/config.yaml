@@ -1,6 +1,6 @@
 name: Nord Kiosk
 slug: nord_kiosk
-version: "0.1.2"
+version: "0.1.3"
 description: Experimental local Chromium touchscreen display for Home Assistant OS (Intel x86-64)
 url: https://github.com/mortenslotthedegaard/nord-kiosk
 arch:
@@ -45,13 +45,16 @@ devices:
   - /dev/input/event24
   - /dev/input/event25
 options:
-  dashboard_url: "http://homeassistant:8123"
+  dashboard_url: "http://homeassistant"
   display_output: auto
   resolution: auto
   refresh_rate: 0
   gpu_device: auto
   touch_device: auto
   keyboard_device: auto
+  touch_reconnect: false
+  desktop_mode: false
+  test_screen: false
   software_rendering: false
   screen_timeout: 0
 schema:
@@ -62,5 +65,8 @@ schema:
   gpu_device: "list(auto|card0|card1)"
   touch_device: str
   keyboard_device: str
+  touch_reconnect: bool
+  desktop_mode: bool
+  test_screen: bool
   software_rendering: bool
   screen_timeout: "int(0,86400)"

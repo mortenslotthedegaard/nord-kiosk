@@ -17,4 +17,4 @@ jobs:
         run: docker build --pull --tag nord-kiosk:test ./nord_kiosk
       - name: Verify installed packages
         run: |
-          docker run --rm --entrypoint sh nord-kiosk:test -c 'chromium --version && weston --version && command -v seatd && test -u /usr/lib/chromium/chrome-sandbox && id kiosk'
+          docker run --rm --entrypoint sh nord-kiosk:test -c 'chromium --version && weston --version && command -v seatd && test -u /usr/lib/chromium/chrome-sandbox && id kiosk && test -r /etc/fonts/fonts.conf && command -v dbus-run-session && gosu kiosk fc-match sans-serif && test -r /opt/nord-kiosk/test-screen.html && test -x /usr/libexec/weston-keyboard && test -r /usr/share/X11/xkb/symbols/dk'

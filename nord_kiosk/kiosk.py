@@ -21,14 +21,15 @@ STOP = threading.Event()
 WAYLAND_SOCKET = "wayland-nord"
 RUN = pathlib.Path("/run/nord-kiosk")
 PROFILE = pathlib.Path("/data/chromium")
+TEST_URL = "file:///opt/nord-kiosk/test-screen.html"
 EVENT = re.compile(r"event(?:[0-9]|1[0-9]|2[0-5])$")
 OUTPUT = re.compile(r"[A-Za-z0-9_.-]+$")
 RESOLUTION = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$")
 DEFAULTS = {
-    "dashboard_url": "http://homeassistant:8123",
+    "dashboard_url": "http://homeassistant",
     "display_output": "auto", "resolution": "auto", "refresh_rate": 0,
     "gpu_device": "auto", "touch_device": "auto", "keyboard_device": "auto",
-    "software_rendering": False, "screen_timeout": 0,
+    "software_rendering": False, "screen_timeout": 0, "test_screen": False, "touch_reconnect": False, "desktop_mode": False,
 }
 
 
@@ -58,6 +59,9 @@ def validate(raw):
     cfg["screen_timeout"] = timeout
     if not isinstance(cfg["software_rendering"], bool):
         raise ValueError("software_rendering must be boolean")
+    for flag in ("test_screen", "touch_reconnect", "desktop_mode"):
+        if not isinstance(cfg[flag], bool):
+            raise ValueError(f"{flag} must be boolean")
     return cfg
 
 
@@ -115,9 +119,17 @@ def select_display(cfg):
     return gpu, target
 
 
+def shell_name(cfg):
+    return "desktop-shell.so" if cfg["desktop_mode"] else "kiosk-shell.so"
+
+
 def weston_config(cfg, target):
-    lines = ["[core]", "shell=kiosk-shell.so", "require-input=false",
-             f"idle-time={cfg['screen_timeout']}"]
+    lines = ["[core]", f"shell={shell_name(cfg)}", "require-input=false",
+             f"idle-time={cfg['screen_timeout']}", "", "[keyboard]", "keymap_layout=dk"]
+    if cfg["desktop_mode"]:
+        lines += ["", "[shell]", "panel-position=none", "locking=false",
+                  "background-color=0xff000000", "", "[input-method]",
+                  "path=/usr/libexec/weston-keyboard"]
     if target and cfg["resolution"] != "auto":
         mode = cfg["resolution"]
         if cfg["refresh_rate"]:
@@ -137,27 +149,78 @@ def diagnostics():
     LOG.info("Host udev database present: %s", pathlib.Path("/run/udev/data").is_dir())
 
 
+def touch_snapshot(sys_input=pathlib.Path("/sys/class/input"), udev=pathlib.Path("/run/udev/data")):
+    """Track only touchscreens advertised by the host udev database (read-only)."""
+    result = set()
+    for path in sys_input.glob("event*"):
+        try:
+            dev = (path / "dev").read_text().strip()
+            if not re.fullmatch(r"13:[0-9]+", dev):
+                continue
+            props = (udev / ("c" + dev)).read_text().splitlines()
+            if "E:ID_INPUT_TOUCHSCREEN=1" in props:
+                result.add((path.name, dev, str(path.resolve())))
+        except OSError:
+            continue
+    return frozenset(result)
+
+
+class TouchReconnect:
+    """Debounce a changed, nonempty touchscreen set; no raw input is captured."""
+    def __init__(self, initial):
+        self.initial = initial
+        self.previous = initial
+        self.candidate = None
+        self.streak = 0
+
+    def observe(self, current):
+        if current != self.previous:
+            added = current - self.previous
+            removed = self.previous - current
+            LOG.info("Touch device change: %d added, %d removed", len(added), len(removed))
+            self.previous = current
+            # React to addition, not removal. A change during debounce cancels
+            # the previous candidate unless another touchscreen was added.
+            self.candidate = current if added else None
+            self.streak = 1 if added else 0
+            return False
+        if self.candidate is None or not current:
+            return False
+        self.streak += 1
+        return self.streak >= 3
+
+
 def browser_args(cfg):
-    args = ["gosu", "kiosk", "chromium", "--kiosk", "--ozone-platform=wayland",
+    args = ["gosu", "kiosk", "dbus-run-session", "--", "chromium", "--kiosk", "--ozone-platform=wayland",
             "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage",
             "--noerrdialogs", f"--user-data-dir={PROFILE}"]
     if cfg["software_rendering"]:
         args.append("--disable-gpu")
-    return [*args, cfg["dashboard_url"]]
+    if cfg["desktop_mode"]:
+        args.append("--enable-wayland-ime")
+    return [*args, TEST_URL if cfg["test_screen"] else cfg["dashboard_url"]]
 
 
 def wait_for_ha(cfg):
+    if cfg["test_screen"]:
+        LOG.info("Offline test screen enabled; skipping HA network probe")
+        return not STOP.is_set()
     url = cfg["dashboard_url"]
-    for _ in range(60):
+    for attempt in range(3):
         if STOP.is_set():
             return False
         try:
-            with urlopen(url, timeout=3):
+            with urlopen(url, timeout=3) as response:
+                LOG.info("HA reachable: HTTP %s", response.status)
                 return True
-        except HTTPError:
-            return True  # Service is reachable; browser can present login.
-        except (OSError, ValueError):
-            STOP.wait(2)
+        except HTTPError as exc:
+            LOG.info("HA reachable: HTTP %s", exc.code)
+            return True
+        except (OSError, ValueError) as exc:
+            reason = getattr(exc, "reason", exc)
+            LOG.warning("HA probe %d/3 failed: %s", attempt + 1, type(reason).__name__)
+            if attempt < 2:
+                STOP.wait(2)
     LOG.warning("HA did not answer yet; browser will still launch")
     return not STOP.is_set()
 
@@ -202,10 +265,12 @@ def run(cfg):
         raise ValueError("Wayland requires automatic input discovery; reset input settings to auto")
     seatd = compositor = browser = None
     env = os.environ.copy()
-    for key in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN", "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "SEATD_SOCK"):
+    for key in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN", "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "SEATD_SOCK", "DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "FONTCONFIG_FILE", "FONTCONFIG_PATH", "FONTCONFIG_SYSROOT"):
         env.pop(key, None)
     prepare()
     diagnostics()
+    touch_monitor = TouchReconnect(touch_snapshot())
+    LOG.info("Touch recovery %s; initial touchscreen count: %d", cfg["touch_reconnect"], len(touch_monitor.initial))
     gpu, output = select_display(cfg)
     config_path = RUN / "weston.ini"
     config_path.write_text(weston_config(cfg, output))
@@ -221,12 +286,12 @@ def run(cfg):
             return
         compositor_env = env | {"HOME": "/home/compositor", "XDG_RUNTIME_DIR": str(display_dir),
                                 "SEATD_SOCK": str(seat_path), "LIBSEAT_BACKEND": "seatd"}
-        args = ["gosu", "compositor", "weston", "--backend=drm", "--shell=kiosk-shell.so",
+        args = ["gosu", "compositor", "weston", "--backend=drm", f"--shell={shell_name(cfg)}",
                 f"--config={config_path}", f"--socket={WAYLAND_SOCKET}", f"--drm-device={gpu}",
                 "--continue-without-input"]
         if cfg["software_rendering"]:
             args.append("--renderer=pixman")
-        LOG.info("Starting Weston DRM, without virtual terminal")
+        LOG.info("Starting Weston DRM, shell=%s idle=%ds, without virtual terminal", shell_name(cfg), cfg["screen_timeout"])
         compositor = spawn(args, compositor_env)
         if not wait_socket(wayland_path, compositor, "Weston"):
             return
@@ -237,7 +302,11 @@ def run(cfg):
         os.chown(display_dir, -1, shared)
         display_dir.chmod(0o710)
         browser_env = env | {"HOME": "/home/kiosk", "XDG_RUNTIME_DIR": str(RUN / "browser"),
-                             "WAYLAND_DISPLAY": str(wayland_path)}
+                             "WAYLAND_DISPLAY": str(wayland_path),
+                             "FONTCONFIG_FILE": "/etc/fonts/fonts.conf",
+                             "FONTCONFIG_PATH": "/etc/fonts"}
+        font = command(["gosu", "kiosk", "fc-match", "sans-serif"], browser_env)
+        LOG.info("Browser font check: %s", font.stdout.strip())
         try:
             result = command(["gosu", "kiosk", "wayland-info"], browser_env, check=False)
             LOG.info("Wayland output/input report:\n%s", result.stdout.strip())
@@ -250,8 +319,9 @@ def run(cfg):
             started = time.monotonic()
             LOG.info("Launching unprivileged Chromium with sandbox enabled")
             browser = spawn(browser_args(cfg), browser_env)
-            while alive(browser) and alive(compositor) and alive(seatd) and not STOP.wait(5):
-                pass
+            while alive(browser) and alive(compositor) and alive(seatd) and not STOP.wait(2):
+                if cfg["touch_reconnect"] and touch_monitor.observe(touch_snapshot()):
+                    raise RuntimeError("Touchscreen reconnected; restart requested (requires HA app Watchdog enabled)")
             stop_process(browser)
             browser = None
             if STOP.is_set():

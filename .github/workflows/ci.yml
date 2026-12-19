@@ -17,4 +17,4 @@ jobs:
         run: docker build --pull --tag nord-kiosk:test ./nord_kiosk
       - name: Verify installed packages
         run: |
-          docker run --rm --entrypoint sh nord-kiosk:test -c 'chromium --version && test -x /usr/lib/xorg/Xorg && test -u /usr/lib/chromium/chrome-sandbox && id kiosk'
+          docker run --rm --entrypoint sh nord-kiosk:test -c 'chromium --version && weston --version && command -v seatd && test -u /usr/lib/chromium/chrome-sandbox && id kiosk'

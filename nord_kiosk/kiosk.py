@@ -1,12 +1,12 @@
 """Nord Kiosk prototype. No Home Assistant API token or stored login password."""
 import glob
+import grp
 import json
 import logging
 import os
 import pathlib
 import pwd
 import re
-import secrets
 import signal
 import stat
 import subprocess
@@ -18,7 +18,7 @@ from urllib.error import HTTPError
 
 LOG = logging.getLogger("nord-kiosk")
 STOP = threading.Event()
-DISPLAY = ":1"
+WAYLAND_SOCKET = "wayland-nord"
 RUN = pathlib.Path("/run/nord-kiosk")
 PROFILE = pathlib.Path("/data/chromium")
 EVENT = re.compile(r"event(?:[0-9]|1[0-9]|2[0-5])$")
@@ -91,48 +91,39 @@ def stop_process(proc):
         proc.wait(timeout=3)
 
 
-def xorg_config(cfg):
+def select_display(cfg):
+    cards = []
+    connectors = []
+    for path in sorted(pathlib.Path("/sys/class/drm").glob("card*-*/status")):
+        card, connector = path.parent.name.split("-", 1)
+        if os.path.exists("/dev/dri/" + card) and path.read_text().strip() == "connected":
+            connectors.append((card, connector))
+            if card not in cards:
+                cards.append(card)
     gpu = cfg["gpu_device"]
     if gpu == "auto":
-        connected = sorted(pathlib.Path("/sys/class/drm").glob("card*-*/status"))
-        gpu = next((p.parent.name.split("-")[0] for p in connected
-                    if p.read_text().strip() == "connected"
-                    and os.path.exists("/dev/dri/" + p.parent.name.split("-")[0])), "card0")
-        if not os.path.exists("/dev/dri/" + gpu):
-            gpu = "card1"
-    if not os.path.exists("/dev/dri/" + gpu):
-        raise RuntimeError("No accessible DRM card; inspect HAOS device mappings")
-    LOG.info("DRM device: %s", gpu)
-    config = f'''Section "Device"
-    Identifier "NordGPU"
-    Driver "modesetting"
-    Option "kmsdev" "/dev/dri/{gpu}"
-    Option "AccelMethod" "{'none' if cfg['software_rendering'] else 'glamor'}"
-EndSection
-Section "Screen"
-    Identifier "NordScreen"
-    Device "NordGPU"
-EndSection
-'''
-    # Optional static fallback if Xorg/udev fails to discover the touchscreen.
-    manual = [("Touch", cfg["touch_device"]), ("Keyboard", cfg["keyboard_device"])]
-    manual = [(kind, event) for kind, event in manual if event != "auto"]
-    if manual:
-        config += 'Section "ServerFlags"\n    Option "AutoAddDevices" "false"\nEndSection\n'
-        config += 'Section "ServerLayout"\n    Identifier "NordLayout"\n    Screen "NordScreen"\n'
-        for kind, event in manual:
-            if not os.path.exists("/dev/input/" + event):
-                raise RuntimeError(f"Configured {kind} device {event} not present")
-            config += f'    InputDevice "Nord{kind}" "SendCoreEvents"\n'
-        config += 'EndSection\n'
-        for kind, event in manual:
-            config += f'''Section "InputDevice"
-    Identifier "Nord{kind}"
-    Driver "libinput"
-    Option "Device" "/dev/input/{event}"
-EndSection
-'''
-    return config
+        gpu = next((card for card, output in connectors
+                    if cfg["display_output"] == "auto" or output == cfg["display_output"]),
+                   next((card for card in ("card0", "card1") if os.path.exists("/dev/dri/" + card)), None))
+    if not gpu or not os.path.exists("/dev/dri/" + gpu):
+        raise RuntimeError("No accessible DRM card")
+    outputs = [output for card, output in connectors if card == gpu]
+    target = (outputs[0] if outputs else None) if cfg["display_output"] == "auto" else cfg["display_output"]
+    LOG.info("DRM device: %s; connected outputs: %s; selected: %s", gpu, outputs, target)
+    if cfg["display_output"] != "auto" and target not in outputs:
+        raise RuntimeError("Requested DRM connector is not connected")
+    return gpu, target
+
+
+def weston_config(cfg, target):
+    lines = ["[core]", "shell=kiosk-shell.so", "require-input=false",
+             f"idle-time={cfg['screen_timeout']}"]
+    if target and cfg["resolution"] != "auto":
+        mode = cfg["resolution"]
+        if cfg["refresh_rate"]:
+            mode += f"@{cfg['refresh_rate']:g}"
+        lines += ["", "[output]", f"name={target}", f"mode={mode}"]
+    return "\n".join(lines) + "\n"
 
 
 def diagnostics():
@@ -146,38 +137,8 @@ def diagnostics():
     LOG.info("Host udev database present: %s", pathlib.Path("/run/udev/data").is_dir())
 
 
-def parse_outputs(text):
-    return [line.split()[0] for line in text.splitlines()
-            if re.match(r"^\S+ connected(?:\s|$)", line)]
-
-
-def apply_display(cfg, env):
-    result = command(["xrandr", "--query"], env)
-    LOG.info("Display report:\n%s", result.stdout.strip())
-    outputs = parse_outputs(result.stdout)
-    if not outputs:
-        LOG.warning("No connected output. Waiting for display.")
-        return ()
-    target = outputs[0] if cfg["display_output"] == "auto" else cfg["display_output"]
-    if target not in outputs:
-        LOG.warning("Requested output not connected: %s", target)
-        return tuple(outputs)
-    args = ["xrandr", "--output", target]
-    if cfg["resolution"] == "auto":
-        args += ["--auto"]
-    else:
-        args += ["--mode", cfg["resolution"]]
-        if cfg["refresh_rate"]:
-            args += ["--rate", str(cfg["refresh_rate"])]
-    result = command(args, env, check=False)
-    if result.returncode:
-        LOG.warning("Requested mode unavailable; keeping current mode: %s", result.stdout.strip())
-    LOG.info("Active display mode:\n%s", command(["xrandr", "--current"], env).stdout.strip())
-    return tuple(outputs)
-
-
 def browser_args(cfg):
-    args = ["gosu", "kiosk", "chromium", "--kiosk", "--ozone-platform=x11",
+    args = ["gosu", "kiosk", "chromium", "--kiosk", "--ozone-platform=wayland",
             "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage",
             "--noerrdialogs", f"--user-data-dir={PROFILE}"]
     if cfg["software_rendering"]:
@@ -201,99 +162,112 @@ def wait_for_ha(cfg):
     return not STOP.is_set()
 
 
-def prepare(env):
-    user = pwd.getpwnam("kiosk")
+def private_dir(path, user, mode=0o700, group=None):
+    account = pwd.getpwnam(user)
+    path.mkdir(mode=mode, parents=True, exist_ok=True)
+    os.chown(path, account.pw_uid, account.pw_gid if group is None else group)
+    path.chmod(mode)
+
+
+def prepare():
     RUN.mkdir(mode=0o755, parents=True, exist_ok=True)
-    PROFILE.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chown(PROFILE, user.pw_uid, user.pw_gid)
-    PROFILE.chmod(0o700)
-    # Grant browser only the host render-node group, never raw input or console.
+    private_dir(PROFILE, "kiosk")
+    # Render node is the only hardware group shared with the browser.
     for node in glob.glob("/dev/dri/renderD*"):
         info = os.stat(node)
-        if stat.S_ISCHR(info.st_mode) and info.st_gid != 0:
+        if stat.S_ISCHR(info.st_mode) and info.st_gid not in (0, grp.getgrnam("compositor").gr_gid):
             gid = str(info.st_gid)
-            group = command(["getent", "group", gid], check=False)
-            if group.returncode:
+            if command(["getent", "group", gid], check=False).returncode:
                 command(["groupadd", "-g", gid, f"renderhost{gid}"])
-            command(["usermod", "-aG", gid, "kiosk"])
-    authority = RUN / "Xauthority"
-    authority.touch(mode=0o600)
-    command(["xauth", "-f", str(authority), "add", DISPLAY, ".", secrets.token_hex(16)])
-    os.chown(authority, user.pw_uid, user.pw_gid)
-    authority.chmod(0o600)
-    env.update(DISPLAY=DISPLAY, XAUTHORITY=str(authority), HOME="/home/kiosk",
-               XDG_RUNTIME_DIR=str(RUN / "session"))
-    session = RUN / "session"
-    session.mkdir(mode=0o700, exist_ok=True)
-    os.chown(session, user.pw_uid, user.pw_gid)
+            for account in ("kiosk", "compositor"):
+                command(["usermod", "-aG", gid, account])
+    private_dir(RUN / "browser", "kiosk")
+    private_dir(RUN / "display", "compositor")
+    private_dir(RUN / "seat", "root", 0o750, grp.getgrnam("compositor").gr_gid)
+
+
+def wait_socket(path, process, label):
+    for _ in range(30):
+        if STOP.is_set():
+            return False
+        if not alive(process):
+            raise RuntimeError(f"{label} exited before its socket was ready")
+        if path.is_socket():
+            return True
+        STOP.wait(1)
+    raise RuntimeError(f"{label} socket did not become ready")
 
 
 def run(cfg):
-    xserver = manager = browser = None
+    if cfg["touch_device"] != "auto" or cfg["keyboard_device"] != "auto":
+        raise ValueError("Wayland requires automatic input discovery; reset input settings to auto")
+    seatd = compositor = browser = None
     env = os.environ.copy()
-    # Do not expose Supervisor's injected token to the browser or window manager.
-    env.pop("SUPERVISOR_TOKEN", None)
-    env.pop("HASSIO_TOKEN", None)
-    prepare(env)
+    for key in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN", "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "SEATD_SOCK"):
+        env.pop(key, None)
+    prepare()
     diagnostics()
-    config_file = RUN / "xorg.conf"
-    config_file.write_text(xorg_config(cfg))
+    gpu, output = select_display(cfg)
+    config_path = RUN / "weston.ini"
+    config_path.write_text(weston_config(cfg, output))
+    config_path.chmod(0o644)
+    seat_path = RUN / "seat" / "seatd.sock"
+    display_dir = RUN / "display"
+    wayland_path = display_dir / WAYLAND_SOCKET
     try:
-        xserver = spawn(["/usr/lib/xorg/Xorg", DISPLAY, "vt8", "-noreset",
-                         "-nolisten", "tcp", "-auth", env["XAUTHORITY"],
-                         "-config", str(config_file), "-logfile", str(RUN / "Xorg.log")], env | {"HOME": "/root"})
-        for _ in range(30):
-            if STOP.is_set():
-                return
-            if not alive(xserver):
-                raise RuntimeError("Xorg exited; inspect Xorg messages")
-            if command(["xset", "q"], env, check=False, timeout=5).returncode == 0:
-                break
-            STOP.wait(1)
-        else:
-            raise RuntimeError("Xorg did not become ready")
-        LOG.info("Xorg input report:\n%s", command(["xinput", "--list"], env).stdout.strip())
-        outputs = apply_display(cfg, env)
-        if cfg["screen_timeout"]:
-            command(["xset", "+dpms"], env, check=False)
-            seconds = str(cfg["screen_timeout"])
-            command(["xset", "dpms", seconds, seconds, seconds], env, check=False)
-        else:
-            command(["xset", "s", "off"], env, check=False)
-            command(["xset", "-dpms"], env, check=False)
-        manager = spawn(["gosu", "kiosk", "openbox"], env)
+        # Private seatd instance, with no Linux virtual-console binding.
+        seat_env = env | {"SEATD_VTBOUND": "0"}
+        seatd = spawn(["seatd", "-g", "compositor", "-s", str(seat_path)], seat_env)
+        if not wait_socket(seat_path, seatd, "seatd"):
+            return
+        compositor_env = env | {"HOME": "/home/compositor", "XDG_RUNTIME_DIR": str(display_dir),
+                                "SEATD_SOCK": str(seat_path), "LIBSEAT_BACKEND": "seatd"}
+        args = ["gosu", "compositor", "weston", "--backend=drm", "--shell=kiosk-shell.so",
+                f"--config={config_path}", f"--socket={WAYLAND_SOCKET}", f"--drm-device={gpu}",
+                "--continue-without-input"]
+        if cfg["software_rendering"]:
+            args.append("--renderer=pixman")
+        LOG.info("Starting Weston DRM, without virtual terminal")
+        compositor = spawn(args, compositor_env)
+        if not wait_socket(wayland_path, compositor, "Weston"):
+            return
+        # Permit the browser to connect to Wayland, but never to the seatd socket.
+        shared = grp.getgrnam("waylandshare").gr_gid
+        os.chown(wayland_path, -1, shared)
+        wayland_path.chmod(0o660)
+        os.chown(display_dir, -1, shared)
+        display_dir.chmod(0o710)
+        browser_env = env | {"HOME": "/home/kiosk", "XDG_RUNTIME_DIR": str(RUN / "browser"),
+                             "WAYLAND_DISPLAY": str(wayland_path)}
+        try:
+            result = command(["gosu", "kiosk", "wayland-info"], browser_env, check=False)
+            LOG.info("Wayland output/input report:\n%s", result.stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            LOG.warning("Wayland diagnostics not available")
         if not wait_for_ha(cfg):
             return
         failures = 0
-        while not STOP.is_set() and alive(xserver) and alive(manager):
+        while not STOP.is_set() and alive(compositor) and alive(seatd):
             started = time.monotonic()
             LOG.info("Launching unprivileged Chromium with sandbox enabled")
-            browser = spawn(browser_args(cfg), env)
-            while alive(browser) and alive(xserver) and alive(manager) and not STOP.wait(10):
-                try:
-                    current = tuple(parse_outputs(command(["xrandr", "--query"], env).stdout))
-                    if current != outputs:
-                        outputs = apply_display(cfg, env)
-                except (subprocess.SubprocessError, OSError):
-                    LOG.warning("Display check failed; retrying")
+            browser = spawn(browser_args(cfg), browser_env)
+            while alive(browser) and alive(compositor) and alive(seatd) and not STOP.wait(5):
+                pass
             stop_process(browser)
             browser = None
             if STOP.is_set():
                 break
-            if not alive(xserver) or not alive(manager):
-                raise RuntimeError("Display server/window manager exited")
+            if not alive(compositor) or not alive(seatd):
+                raise RuntimeError("Wayland compositor/seat manager exited")
             failures = failures + 1 if time.monotonic() - started < 60 else 0
             if failures >= 3:
                 raise RuntimeError("Chromium repeatedly failed. Check sandbox and graphics logs; no insecure fallback.")
             STOP.wait(min(30, 2 ** (failures + 1)))
         if not STOP.is_set():
-            raise RuntimeError("Display server/window manager exited")
+            raise RuntimeError("Wayland compositor/seat manager exited")
     finally:
-        for proc in (browser, manager, xserver):
+        for proc in (browser, compositor, seatd):
             stop_process(proc)
-        log_file = RUN / "Xorg.log"
-        if log_file.exists():
-            LOG.info("Xorg log tail:\n%s", "\n".join(log_file.read_text(errors="replace").splitlines()[-60:]))
 
 
 def main():

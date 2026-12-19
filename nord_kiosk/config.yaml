@@ -1,6 +1,6 @@
 name: Nord Kiosk
 slug: nord_kiosk
-version: "0.1.0"
+version: "0.1.1"
 description: Experimental local Chromium touchscreen display for Home Assistant OS (Intel x86-64)
 url: https://github.com/mortenslotthedegaard/nord-kiosk
 arch:
@@ -18,9 +18,6 @@ devices:
   - /dev/dri/card1
   - /dev/dri/renderD128
   - /dev/dri/renderD129
-  - /dev/tty0
-  - /dev/tty1
-  - /dev/tty8
   - /dev/input/event0
   - /dev/input/event1
   - /dev/input/event2

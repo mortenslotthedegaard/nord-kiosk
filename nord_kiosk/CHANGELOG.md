@@ -1,3 +1,8 @@
+# 0.1.1 (experimental)
+- Replace Xorg with Weston DRM and private VT-unbound seatd to address HAOS console access denial.
+- Separate compositor and browser users, retain Chromium sandbox. Remove virtual-console mappings.
+- Automatic Wayland input detection and Wayland mode reporting; hardware validation pending.
+
 # 0.1.0 (experimental)
 - Local Xorg/Chromium display, unprivileged browser with sandbox enabled.
 - Read-only host udev database, explicit input/DRM/console device mappings.

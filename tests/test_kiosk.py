@@ -35,14 +35,17 @@ class ConfigurationTests(unittest.TestCase):
             self.assertNotIn(flag, args)
     def test_software_rendering(self):
         self.assertIn("--disable-gpu", kiosk.browser_args(kiosk.validate({"software_rendering": True})))
-    def test_connected_outputs(self):
-        self.assertEqual(kiosk.parse_outputs("HDMI-1 connected primary 1920x1080\n   1920x1080 120.0*\nDP-1 disconnected\nDP-2 connected"), ["HDMI-1", "DP-2"])
-    @patch("os.path.exists", return_value=True)
-    def test_static_input_config(self, _exists):
-        text = kiosk.xorg_config(kiosk.validate({"gpu_device": "card0", "touch_device": "event5", "keyboard_device": "event3"}))
-        self.assertIn('Option "AutoAddDevices" "false"', text)
-        self.assertIn('/dev/input/event5', text)
-        self.assertIn('/dev/input/event3', text)
+    def test_wayland_browser(self):
+        self.assertIn("--ozone-platform=wayland", kiosk.browser_args(kiosk.validate({})))
+    def test_weston_mode(self):
+        cfg = kiosk.validate({"resolution": "1920x1080", "refresh_rate": 120})
+        text = kiosk.weston_config(cfg, "HDMI-A-1")
+        self.assertIn("mode=1920x1080@120", text)
+        self.assertIn("shell=kiosk-shell.so", text)
+    def test_weston_defaults(self):
+        text = kiosk.weston_config(kiosk.validate({}), "HDMI-A-1")
+        self.assertIn("idle-time=0", text)
+        self.assertNotIn("mode=", text)
 
 
 if __name__ == "__main__":

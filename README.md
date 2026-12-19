@@ -1,6 +1,6 @@
-# Nord Kiosk – 0.1.0 (experimental)
+# Nord Kiosk – 0.1.1 (experimental)
 
-Separate Home Assistant OS app for a local display, focused on Intel x86-64 mini PCs with HDMI and USB HID touch. Uses Debian Chromium and Xorg; does not alter HAOS, Nord Dashboard or its GitHub repository.
+Separate Home Assistant OS app for a local display, focused on Intel x86-64 mini PCs with HDMI and USB HID touch. Uses Debian Chromium and Weston/Wayland; does not alter HAOS, Nord Dashboard or its GitHub repository.
 
 **Status:** hardware prototype. Not yet verified on the target machine. Do not enable start-on-boot or Supervisor watchdog before the first successful tests. Only run one display app at a time.
 
@@ -21,29 +21,29 @@ Nord Dashboard 0.2.0 currently declares `panel_admin: true`. A regular HA accoun
 | Option | Default | Description |
 |---|---|---|
 | dashboard_url | http://homeassistant:8123 | HA base URL or direct panel path; no credentials, query, token or fragment |
-| display_output | auto | First connected XRandR output or selected output name from log |
+| display_output | auto | First connected DRM connector or selected output name from log |
 | resolution | auto | Preferred EDID mode; choose 1920x1080 to set a refresh rate |
 | refresh_rate | 0 | 0 = automatic; request 120 only after basic display works |
 | gpu_device | auto | Select connected DRM card, or card0/card1 |
-| touch_device | auto | Normally udev/libinput; optional event0…event25 static fallback |
-| keyboard_device | auto | Optional event0…event25 static fallback |
+| touch_device | auto | Must remain auto (Wayland automatic udev/libinput) |
+| keyboard_device | auto | Must remain auto (Wayland automatic udev/libinput) |
 | software_rendering | false | Diagnostic fallback without GPU rendering |
 | screen_timeout | 0 | Keep screen awake, or blank via DPMS after a number of seconds |
 
-If static input fallback is used, automatic Xorg input discovery is disabled to avoid duplicates. Explicitly set keyboard_device too if a keyboard is needed. Event numbers can change after reboot. Use Log → Input lines to identify devices. Replugging devices may require restarting the app.
+This version uses Wayland automatic input discovery. Keep both input settings at auto. Use the Input and Wayland report in the log to diagnose missing devices. Replugging devices may require restarting the app.
 
 ## Security and scope
 
-Xorg runs as root inside the container with SYS_ADMIN and explicitly mapped display/console/input devices; udev database is read-only. This is elevated hardware access and **not** equivalent to a fully isolated app. Chromium and Openbox run as an unprivileged user, with the Chromium sandbox left enabled. If the sandbox fails, the app fails rather than falling back to --no-sandbox. Protection mode and AppArmor remain enabled; no host PID/network, host D-Bus, raw USB, host filesystem or HA API access is requested. No network service/REST port is opened.
+A private seatd service runs as root with SYS_ADMIN and mapped graphics/input devices; udev database is read-only. No virtual console is mapped. Weston runs as a dedicated non-root compositor user; Chromium uses a different non-root account and has access to the Wayland socket, not the seatd socket. Elevated hardware access remains and is not equivalent to a fully isolated app. Chromium sandbox remains enabled. If the sandbox fails, the app fails rather than falling back to --no-sandbox. Protection mode and AppArmor remain enabled; no host PID/network, host D-Bus, raw USB, host filesystem or HA API access is requested. No network service/REST port is opened.
 
 The local Chromium profile retains session tokens, so protect backups and physical access. Kiosk mode is not a security boundary. Do not use a privileged HA account or rely on kiosk mode to restrict access to alarms, doors or cameras. The host can still be administered on another device.
 
 ## First test & recovery
 Record the HAOS version, kernel, mini PC / GPU and display model. On the app Log tab verify:
-- Xorg starts and the screen shows HA login or dashboard.
-- XInput lists the touchscreen (user's existing USB device was Weida Hi-Tech CoolTouchR).
+- Weston starts and the screen shows HA login or dashboard.
+- Wayland input report lists the touchscreen (user's existing USB device was Weida Hi-Tech CoolTouchR).
 - Tap and drag work, then log in with the kiosk user.
-- Set explicit 1920x1080 / 120 and check the active XRandR mode in logs (an unsupported mode falls back to the current mode).
+- Set explicit 1920x1080 / 120 and check the active Wayland mode in logs (if unsupported, reset resolution and refresh rate to auto/0).
 - Stop and start app; verify the profile stays signed in. Turn display off/on and test.
 - Check browser CPU/RAM/GPU before enabling start on boot. Automatic browser restart is bounded to avoid crash loops; no insecure sandbox fallback.
 - Confirm Home Assistant stays accessible from another device throughout.
@@ -51,4 +51,4 @@ Record the HAOS version, kernel, mini PC / GPU and display model. On the app Log
 If blank screen/crash: stop Nord Kiosk using phone, keep start-on-boot/watchdog off, collect Log without credentials. If the console does not return, restart the host from HA. The installation does not edit kernel/boot configuration. Restarting the host momentarily interrupts automations. To remove the app, stop and uninstall it; revoke the kiosk user's refresh tokens if retiring it.
 
 ## Development
-Python standard-library orchestration, package-managed Chromium, automated unit tests and Docker image build workflow. Source is a new implementation; existing HAOS Kiosk projects are references, not copied source. Hardware integration remains untested. No automatic release/deployment yet. Each release bumps the app version; test upgrades on physical hardware before enabling auto-update.
+Python standard-library orchestration, package-managed Chromium and Weston, automated unit tests and Docker image build workflow. Source is a new implementation; existing HAOS Kiosk projects are references, not copied source. Hardware integration remains untested. No automatic release/deployment yet. Each release bumps the app version; test upgrades on physical hardware before enabling auto-update.

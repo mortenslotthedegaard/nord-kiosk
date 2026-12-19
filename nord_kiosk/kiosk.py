@@ -1,6 +1,7 @@
 """Nord Kiosk prototype. No Home Assistant API token or stored login password."""
 import glob
 import grp
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import os
@@ -22,6 +23,10 @@ WAYLAND_SOCKET = "wayland-nord"
 RUN = pathlib.Path("/run/nord-kiosk")
 PROFILE = pathlib.Path("/data/chromium")
 TEST_URL = "file:///opt/nord-kiosk/test-screen.html"
+GOOGLE_ID = "mclkkofklkfljcocdinagocijmpgbhab"
+GOOGLE_PROFILE = pathlib.Path("/data/google-keyboard-test")
+GOOGLE_TEST_URL = "http://127.0.0.1:8765/"
+GOOGLE_POLICY = pathlib.Path("/etc/chromium/policies/managed/keyboard-test.json")
 EVENT = re.compile(r"event(?:[0-9]|1[0-9]|2[0-5])$")
 OUTPUT = re.compile(r"[A-Za-z0-9_.-]+$")
 RESOLUTION = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$")
@@ -29,7 +34,7 @@ DEFAULTS = {
     "dashboard_url": "http://homeassistant",
     "display_output": "auto", "resolution": "auto", "refresh_rate": 0,
     "gpu_device": "auto", "touch_device": "auto", "keyboard_device": "auto",
-    "software_rendering": False, "screen_timeout": 0, "test_screen": False, "touch_reconnect": False, "desktop_mode": False,
+    "software_rendering": False, "screen_timeout": 0, "test_screen": False, "touch_reconnect": False, "desktop_mode": False, "google_keyboard": "off",
 }
 
 
@@ -62,6 +67,10 @@ def validate(raw):
     for flag in ("test_screen", "touch_reconnect", "desktop_mode"):
         if not isinstance(cfg[flag], bool):
             raise ValueError(f"{flag} must be boolean")
+    if cfg["google_keyboard"] not in ("off", "setup", "kiosk"):
+        raise ValueError("Invalid Google keyboard test mode")
+    if cfg["google_keyboard"] != "off" and not cfg["desktop_mode"]:
+        raise ValueError("Enable desktop_mode before testing Google keyboard")
     return cfg
 
 
@@ -190,12 +199,56 @@ class TouchReconnect:
         return self.streak >= 3
 
 
+def google_policy():
+    # Keep every other extension blocked, and limit this extension's test access
+    # to the loopback page, not the Home Assistant origin.
+    return {
+        "ExtensionSettings": {
+            "*": {"installation_mode": "blocked"},
+            GOOGLE_ID: {
+                "installation_mode": "force_installed",
+                "update_url": "https://clients2.google.com/service/update2/crx",
+                "toolbar_pin": "force_pinned",
+                "runtime_blocked_hosts": ["*://*"],
+                "runtime_allowed_hosts": ["http://127.0.0.1"],
+            },
+        },
+        "URLBlocklist": ["*"],
+        "URLAllowlist": [GOOGLE_TEST_URL, "chrome://extensions", "chrome://policy",
+                         "chrome-extension://" + GOOGLE_ID],
+    }
+
+
+class KeyboardTestHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/":
+            self.send_error(404)
+            return
+        page = pathlib.Path("/opt/nord-kiosk/test-screen.html").read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(page)
+
+    def log_message(self, *_):
+        pass
+
+
 def browser_args(cfg):
-    args = ["gosu", "kiosk", "dbus-run-session", "--", "chromium", "--kiosk", "--ozone-platform=wayland",
+    google = cfg["google_keyboard"] != "off"
+    profile = GOOGLE_PROFILE if google else PROFILE
+    account = "keyboardtest" if google else "kiosk"
+    window = "--start-maximized" if cfg["google_keyboard"] == "setup" else "--kiosk"
+    args = ["gosu", account, "dbus-run-session", "--", "chromium", window, "--ozone-platform=wayland",
             "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage",
-            "--noerrdialogs", f"--user-data-dir={PROFILE}"]
+            "--noerrdialogs", f"--user-data-dir={profile}"]
     if cfg["software_rendering"]:
         args.append("--disable-gpu")
+    if google:
+        args.append("--disable-wayland-ime")
+        return [*args, GOOGLE_TEST_URL]
     if cfg["desktop_mode"]:
         args.extend(["--enable-wayland-ime", "--wayland-text-input-version=1"])
         LOG.info("Desktop mode: requesting Chromium Wayland input method protocol v1")
@@ -203,8 +256,8 @@ def browser_args(cfg):
 
 
 def wait_for_ha(cfg):
-    if cfg["test_screen"]:
-        LOG.info("Offline test screen enabled; skipping HA network probe")
+    if cfg["test_screen"] or cfg["google_keyboard"] != "off":
+        LOG.info("Local test screen enabled; skipping HA network probe")
         return not STOP.is_set()
     url = cfg["dashboard_url"]
     for attempt in range(3):
@@ -233,9 +286,15 @@ def private_dir(path, user, mode=0o700, group=None):
     path.chmod(mode)
 
 
-def prepare():
+def prepare(cfg):
     RUN.mkdir(mode=0o755, parents=True, exist_ok=True)
     private_dir(PROFILE, "kiosk")
+    if cfg["google_keyboard"] != "off":
+        private_dir(GOOGLE_PROFILE, "keyboardtest")
+        GOOGLE_POLICY.write_text(json.dumps(google_policy()))
+        GOOGLE_POLICY.chmod(0o644)
+    else:
+        GOOGLE_POLICY.unlink(missing_ok=True)
     # Render node is the only hardware group shared with the browser.
     for node in glob.glob("/dev/dri/renderD*"):
         info = os.stat(node)
@@ -243,9 +302,9 @@ def prepare():
             gid = str(info.st_gid)
             if command(["getent", "group", gid], check=False).returncode:
                 command(["groupadd", "-g", gid, f"renderhost{gid}"])
-            for account in ("kiosk", "compositor"):
+            for account in ("kiosk", "compositor", "keyboardtest"):
                 command(["usermod", "-aG", gid, account])
-    private_dir(RUN / "browser", "kiosk")
+    private_dir(RUN / "browser", "keyboardtest" if cfg["google_keyboard"] != "off" else "kiosk")
     private_dir(RUN / "display", "compositor")
 
 
@@ -268,7 +327,7 @@ def run(cfg):
     env = os.environ.copy()
     for key in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN", "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "SEATD_SOCK", "DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "FONTCONFIG_FILE", "FONTCONFIG_PATH", "FONTCONFIG_SYSROOT"):
         env.pop(key, None)
-    prepare()
+    prepare(cfg)
     diagnostics()
     touch_monitor = TouchReconnect(touch_snapshot())
     LOG.info("Touch recovery %s; initial touchscreen count: %d", cfg["touch_reconnect"], len(touch_monitor.initial))
@@ -279,7 +338,12 @@ def run(cfg):
     seat_path = pathlib.Path("/run/seatd.sock")
     display_dir = RUN / "display"
     wayland_path = display_dir / WAYLAND_SOCKET
+    test_server = None
     try:
+        if cfg["google_keyboard"] != "off":
+            test_server = ThreadingHTTPServer(("127.0.0.1", 8765), KeyboardTestHandler)
+            threading.Thread(target=test_server.serve_forever, daemon=True).start()
+            LOG.info("Google keyboard TEST enabled (%s); HA profile not used", cfg["google_keyboard"])
         # Private seatd instance, with no Linux virtual-console binding.
         seat_env = env | {"SEATD_VTBOUND": "0"}
         seatd = spawn(["seatd", "-g", "compositor", "-l", "info"], seat_env)
@@ -302,14 +366,15 @@ def run(cfg):
         wayland_path.chmod(0o660)
         os.chown(display_dir, -1, shared)
         display_dir.chmod(0o710)
-        browser_env = env | {"HOME": "/home/kiosk", "XDG_RUNTIME_DIR": str(RUN / "browser"),
+        browser_user = "keyboardtest" if cfg["google_keyboard"] != "off" else "kiosk"
+        browser_env = env | {"HOME": f"/home/{browser_user}", "XDG_RUNTIME_DIR": str(RUN / "browser"),
                              "WAYLAND_DISPLAY": str(wayland_path),
                              "FONTCONFIG_FILE": "/etc/fonts/fonts.conf",
                              "FONTCONFIG_PATH": "/etc/fonts"}
-        font = command(["gosu", "kiosk", "fc-match", "sans-serif"], browser_env)
+        font = command(["gosu", browser_user, "fc-match", "sans-serif"], browser_env)
         LOG.info("Browser font check: %s", font.stdout.strip())
         try:
-            result = command(["gosu", "kiosk", "wayland-info"], browser_env, check=False)
+            result = command(["gosu", browser_user, "wayland-info"], browser_env, check=False)
             LOG.info("Wayland output/input report:\n%s", result.stdout.strip())
         except (OSError, subprocess.SubprocessError):
             LOG.warning("Wayland diagnostics not available")
@@ -338,6 +403,9 @@ def run(cfg):
     finally:
         for proc in (browser, compositor, seatd):
             stop_process(proc)
+        if test_server is not None:
+            test_server.shutdown()
+            test_server.server_close()
 
 
 def main():

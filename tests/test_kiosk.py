@@ -72,6 +72,34 @@ class ConfigurationTests(unittest.TestCase):
         self.assertIn("--enable-wayland-ime", kiosk.browser_args(cfg))
         self.assertIn("--wayland-text-input-version=1", kiosk.browser_args(cfg))
         self.assertNotIn("--wayland-text-input-version=1", kiosk.browser_args(kiosk.validate({})))
+    def test_google_setup_is_separate(self):
+        cfg = kiosk.validate({"desktop_mode": True, "google_keyboard": "setup"})
+        args = kiosk.browser_args(cfg)
+        self.assertEqual(args[1], "keyboardtest")
+        self.assertIn("--start-maximized", args)
+        self.assertNotIn("--kiosk", args)
+        self.assertIn("--disable-wayland-ime", args)
+        self.assertIn(f"--user-data-dir={kiosk.GOOGLE_PROFILE}", args)
+        self.assertEqual(args[-1], kiosk.GOOGLE_TEST_URL)
+        with patch.object(kiosk, "urlopen") as probe:
+            self.assertTrue(kiosk.wait_for_ha(cfg))
+            probe.assert_not_called()
+    def test_google_kiosk(self):
+        cfg = kiosk.validate({"desktop_mode": True, "google_keyboard": "kiosk"})
+        args = kiosk.browser_args(cfg)
+        self.assertIn("--kiosk", args)
+        self.assertEqual(args[-1], kiosk.GOOGLE_TEST_URL)
+    def test_google_policy(self):
+        policy = kiosk.google_policy()
+        ext = policy["ExtensionSettings"]
+        self.assertEqual(ext["*"]["installation_mode"], "blocked")
+        self.assertEqual(ext[kiosk.GOOGLE_ID]["installation_mode"], "force_installed")
+        self.assertEqual(ext[kiosk.GOOGLE_ID]["runtime_allowed_hosts"], ["http://127.0.0.1"])
+        self.assertEqual(policy["URLBlocklist"], ["*"])
+    def test_google_invalid(self):
+        for cfg in [{"google_keyboard": "unknown"}, {"google_keyboard": "setup"}]:
+            with self.assertRaises(ValueError):
+                kiosk.validate(cfg)
     def test_weston_mode(self):
         cfg = kiosk.validate({"resolution": "1920x1080", "refresh_rate": 120})
         text = kiosk.weston_config(cfg, "HDMI-A-1")

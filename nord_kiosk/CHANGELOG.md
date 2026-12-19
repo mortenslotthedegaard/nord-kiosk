@@ -1,3 +1,7 @@
+# 0.1.5 (experimental)
+- Optional isolated Google Input Tools keyboard trial. Force-install only official extension, block other browsing, use separate Linux account and profile, loopback-only test page.
+- Default off; stable kiosk and native keyboard unchanged.
+
 # 0.1.4 (experimental)
 - Request text-input protocol v1 explicitly for experimental desktop-mode Chromium, matching Weston 14 advertised globals.
 - Add offline plain text and numeric input fields to isolate virtual keyboard activation from HA.

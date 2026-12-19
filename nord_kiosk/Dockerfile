@@ -7,7 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rm -rf /var/lib/apt/lists/* && \
     groupadd waylandshare && \
     useradd --create-home --uid 10001 --shell /usr/sbin/nologin -U -G waylandshare kiosk && \
-    useradd --create-home --uid 10002 --shell /usr/sbin/nologin -U compositor
+    useradd --create-home --uid 10002 --shell /usr/sbin/nologin -U compositor && \
+    useradd --create-home --uid 10003 --shell /usr/sbin/nologin -U -G waylandshare keyboardtest
 COPY kiosk.py test-screen.html /opt/nord-kiosk/
 COPY policies.json /etc/chromium/policies/managed/nord.json
 CMD ["python3", "/opt/nord-kiosk/kiosk.py"]

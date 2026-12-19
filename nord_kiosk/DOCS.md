@@ -1,4 +1,4 @@
-# Nord Kiosk 0.1.4 – experimental
+# Nord Kiosk 0.1.5 – experimental
 **Before Start:** stop other local display apps, leave Start on boot / Watchdog off, connect HDMI, USB touchscreen and keyboard. Start from the app page, inspect Log from your phone.
 
 Start with defaults. The physical display opens HA. Sign in manually with a dedicated non-admin local user; the session persists inside the app. Do not use an unattended admin account. Nord Dashboard 0.2.0 is currently admin-only, so test the standard HA dashboard first.
@@ -17,3 +17,7 @@ For a black screen, enable **test_screen** and restart; this opens a local blue 
 - These are experimental options; neither true standby/wake nor on-screen keyboard behavior has been validated on the physical machine. No change to privileges.
 
 In 0.1.4, desktop_mode now explicitly requests Wayland text-input v1. Turn test_screen on with desktop_mode to test plain local text and numeric fields without using real credentials. The native keyboard remains experimental; do not assume Danish layout. Turn test_screen back off after testing.
+
+
+### Google Input Tools trial
+Set desktop_mode=true and google_keyboard=setup. A separate Linux user and Chromium profile show a loopback-only local test page with the standard browser toolbar. Google Input Tools is requested from the official Chrome Web Store by policy; all other extensions and normal website navigation remain blocked. Wait for installation, select Danish in the extension options, then enable Danish using its toolbar icon. Do not enter personal data, passwords or HA credentials. Set google_keyboard=kiosk to test the same profile in fullscreen. Set google_keyboard=off and test_screen=false to return to the original HA dashboard and browser profile; the Google trial policy is removed. No extension access to HA is enabled by this feature. Google extension functionality and policy behavior still need physical testing.

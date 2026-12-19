@@ -1,4 +1,4 @@
-# Nord Kiosk 0.1.1 – experimental
+# Nord Kiosk 0.1.2 – experimental
 **Before Start:** stop other local display apps, leave Start on boot / Watchdog off, connect HDMI, USB touchscreen and keyboard. Start from the app page, inspect Log from your phone.
 
 Start with defaults. The physical display opens HA. Sign in manually with a dedicated non-admin local user; the session persists inside the app. Do not use an unattended admin account. Nord Dashboard 0.2.0 is currently admin-only, so test the standard HA dashboard first.

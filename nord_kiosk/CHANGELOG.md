@@ -1,3 +1,6 @@
+# 0.1.2 (experimental)
+- Use Debian Trixie seatd default socket path; keep socket restricted to compositor group.
+
 # 0.1.1 (experimental)
 - Replace Xorg with Weston DRM and private VT-unbound seatd to address HAOS console access denial.
 - Separate compositor and browser users, retain Chromium sandbox. Remove virtual-console mappings.

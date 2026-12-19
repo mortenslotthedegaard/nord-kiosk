@@ -1,4 +1,4 @@
-# Nord Kiosk – 0.1.1 (experimental)
+# Nord Kiosk – 0.1.2 (experimental)
 
 Separate Home Assistant OS app for a local display, focused on Intel x86-64 mini PCs with HDMI and USB HID touch. Uses Debian Chromium and Weston/Wayland; does not alter HAOS, Nord Dashboard or its GitHub repository.
 

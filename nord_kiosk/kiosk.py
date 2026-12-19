@@ -183,7 +183,6 @@ def prepare():
                 command(["usermod", "-aG", gid, account])
     private_dir(RUN / "browser", "kiosk")
     private_dir(RUN / "display", "compositor")
-    private_dir(RUN / "seat", "root", 0o750, grp.getgrnam("compositor").gr_gid)
 
 
 def wait_socket(path, process, label):
@@ -211,13 +210,13 @@ def run(cfg):
     config_path = RUN / "weston.ini"
     config_path.write_text(weston_config(cfg, output))
     config_path.chmod(0o644)
-    seat_path = RUN / "seat" / "seatd.sock"
+    seat_path = pathlib.Path("/run/seatd.sock")
     display_dir = RUN / "display"
     wayland_path = display_dir / WAYLAND_SOCKET
     try:
         # Private seatd instance, with no Linux virtual-console binding.
         seat_env = env | {"SEATD_VTBOUND": "0"}
-        seatd = spawn(["seatd", "-g", "compositor", "-s", str(seat_path)], seat_env)
+        seatd = spawn(["seatd", "-g", "compositor", "-l", "info"], seat_env)
         if not wait_socket(seat_path, seatd, "seatd"):
             return
         compositor_env = env | {"HOME": "/home/compositor", "XDG_RUNTIME_DIR": str(display_dir),

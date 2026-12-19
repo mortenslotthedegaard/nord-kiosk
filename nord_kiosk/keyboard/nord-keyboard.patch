@@ -1,0 +1,329 @@
+--- a/clients/keyboard.c
++++ b/clients/keyboard.c
+@@ -101,71 +101,73 @@
+ };
+ 
+ static const struct key normal_keys[] = {
+-	{ keytype_default, "q", "Q", "1", 1},
+-	{ keytype_default, "w", "W", "2", 1},
+-	{ keytype_default, "e", "E", "3", 1},
+-	{ keytype_default, "r", "R", "4", 1},
+-	{ keytype_default, "t", "T", "5", 1},
+-	{ keytype_default, "y", "Y", "6", 1},
+-	{ keytype_default, "u", "U", "7", 1},
+-	{ keytype_default, "i", "I", "8", 1},
+-	{ keytype_default, "o", "O", "9", 1},
+-	{ keytype_default, "p", "P", "0", 1},
+-	{ keytype_backspace, "<--", "<--", "<--", 2},
+-
+-	{ keytype_tab, "->|", "->|", "->|", 1},
+-	{ keytype_default, "a", "A", "-", 1},
+-	{ keytype_default, "s", "S", "@", 1},
+-	{ keytype_default, "d", "D", "*", 1},
+-	{ keytype_default, "f", "F", "^", 1},
+-	{ keytype_default, "g", "G", ":", 1},
+-	{ keytype_default, "h", "H", ";", 1},
+-	{ keytype_default, "j", "J", "(", 1},
+-	{ keytype_default, "k", "K", ")", 1},
+-	{ keytype_default, "l", "L", "~", 1},
+-	{ keytype_enter, "Enter", "Enter", "Enter", 2},
+-
+-	{ keytype_switch, "ABC", "abc", "ABC", 2},
+-	{ keytype_default, "z", "Z", "/", 1},
+-	{ keytype_default, "x", "X", "\'", 1},
+-	{ keytype_default, "c", "C", "\"", 1},
+-	{ keytype_default, "v", "V", "+", 1},
+-	{ keytype_default, "b", "B", "=", 1},
+-	{ keytype_default, "n", "N", "?", 1},
+-	{ keytype_default, "m", "M", "!", 1},
+-	{ keytype_default, ",", ",", "\\", 1},
+-	{ keytype_default, ".", ".", "|", 1},
+-	{ keytype_switch, "ABC", "abc", "ABC", 1},
+-
+-	{ keytype_symbols, "?123", "?123", "abc", 1},
+-	{ keytype_space, "", "", "", 5},
+-	{ keytype_arrow_up, "/\\", "/\\", "/\\", 1},
+-	{ keytype_arrow_left, "<", "<", "<", 1},
+-	{ keytype_arrow_right, ">", ">", ">", 1},
+-	{ keytype_arrow_down, "\\/", "\\/", "\\/", 1},
+-	{ keytype_style, "", "", "", 2}
++	{ keytype_default, "q", "Q", "1", 1 },
++	{ keytype_default, "w", "W", "2", 1 },
++	{ keytype_default, "e", "E", "3", 1 },
++	{ keytype_default, "r", "R", "4", 1 },
++	{ keytype_default, "t", "T", "5", 1 },
++	{ keytype_default, "y", "Y", "6", 1 },
++	{ keytype_default, "u", "U", "7", 1 },
++	{ keytype_default, "i", "I", "8", 1 },
++	{ keytype_default, "o", "O", "9", 1 },
++	{ keytype_default, "p", "P", "0", 1 },
++	{ keytype_default, "å", "Å", "@", 1 },
++	{ keytype_backspace, "⌫", "⌫", "⌫", 2 },
++
++	{ keytype_default, "a", "A", "!", 1 },
++	{ keytype_default, "s", "S", "#", 1 },
++	{ keytype_default, "d", "D", "$", 1 },
++	{ keytype_default, "f", "F", "%", 1 },
++	{ keytype_default, "g", "G", "&", 1 },
++	{ keytype_default, "h", "H", "*", 1 },
++	{ keytype_default, "j", "J", "(", 1 },
++	{ keytype_default, "k", "K", ")", 1 },
++	{ keytype_default, "l", "L", "-", 1 },
++	{ keytype_default, "æ", "Æ", "+", 1 },
++	{ keytype_default, "ø", "Ø", "=", 1 },
++	{ keytype_enter, "Enter", "Enter", "Enter", 2 },
++
++	{ keytype_switch, "⇧", "⇧", "⇧", 2 },
++	{ keytype_default, "z", "Z", ":", 1 },
++	{ keytype_default, "x", "X", ";", 1 },
++	{ keytype_default, "c", "C", "/", 1 },
++	{ keytype_default, "v", "V", "?", 1 },
++	{ keytype_default, "b", "B", "[", 1 },
++	{ keytype_default, "n", "N", "]", 1 },
++	{ keytype_default, "m", "M", "_", 1 },
++	{ keytype_default, ",", ",", "<", 1 },
++	{ keytype_default, ".", ".", ">", 1 },
++	{ keytype_default, "?", "!", "\"", 1 },
++	{ keytype_default, "/", "/", "\\", 1 },
++
++	{ keytype_symbols, "123", "123", "ABC", 2 },
++	{ keytype_default, "@", "@", "€", 1 },
++	{ keytype_space, "Dansk", "Dansk", "Dansk", 6 },
++	{ keytype_arrow_left, "←", "←", "←", 1 },
++	{ keytype_arrow_right, "→", "→", "→", 1 },
++	{ keytype_tab, "Tab", "Tab", "Tab", 2 },
+ };
+ 
+ static const struct key numeric_keys[] = {
+-	{ keytype_default, "1", "1", "1", 1},
+-	{ keytype_default, "2", "2", "2", 1},
+-	{ keytype_default, "3", "3", "3", 1},
+-	{ keytype_default, "4", "4", "4", 1},
+-	{ keytype_default, "5", "5", "5", 1},
+-	{ keytype_default, "6", "6", "6", 1},
+-	{ keytype_default, "7", "7", "7", 1},
+-	{ keytype_default, "8", "8", "8", 1},
+-	{ keytype_default, "9", "9", "9", 1},
+-	{ keytype_default, "0", "0", "0", 1},
+-	{ keytype_backspace, "<--", "<--", "<--", 2},
+-
+-	{ keytype_space, "", "", "", 4},
+-	{ keytype_enter, "Enter", "Enter", "Enter", 2},
+-	{ keytype_arrow_up, "/\\", "/\\", "/\\", 1},
+-	{ keytype_arrow_left, "<", "<", "<", 1},
+-	{ keytype_arrow_right, ">", ">", ">", 1},
+-	{ keytype_arrow_down, "\\/", "\\/", "\\/", 1},
+-	{ keytype_style, "", "", "", 2}
++	{ keytype_default, "1", "1", "1", 1 },
++	{ keytype_default, "2", "2", "2", 1 },
++	{ keytype_default, "3", "3", "3", 1 },
++	{ keytype_backspace, "⌫", "⌫", "⌫", 1 },
++
++	{ keytype_default, "4", "4", "4", 1 },
++	{ keytype_default, "5", "5", "5", 1 },
++	{ keytype_default, "6", "6", "6", 1 },
++	{ keytype_default, "-", "-", "-", 1 },
++
++	{ keytype_default, "7", "7", "7", 1 },
++	{ keytype_default, "8", "8", "8", 1 },
++	{ keytype_default, "9", "9", "9", 1 },
++	{ keytype_enter, "Enter", "Enter", "Enter", 1 },
++
++	{ keytype_default, ",", ",", ",", 1 },
++	{ keytype_default, "0", "0", "0", 1 },
++	{ keytype_default, ".", ".", ".", 1 },
++	{ keytype_default, "+", "+", "+", 1 },
+ };
+ 
+ static const struct key arabic_keys[] = {
+@@ -220,18 +222,18 @@
+ static const struct layout normal_layout = {
+ 	normal_keys,
+ 	sizeof(normal_keys) / sizeof(*normal_keys),
+-	12,
++	13,
+ 	4,
+-	"en",
++	"da",
+ 	ZWP_TEXT_INPUT_V1_TEXT_DIRECTION_LTR
+ };
+ 
+ static const struct layout numeric_layout = {
+ 	numeric_keys,
+ 	sizeof(numeric_keys) / sizeof(*numeric_keys),
+-	12,
+-	2,
+-	"en",
++	4,
++	4,
++	"da",
+ 	ZWP_TEXT_INPUT_V1_TEXT_DIRECTION_LTR
+ };
+ 
+@@ -255,8 +257,8 @@
+ 	"incorrect"
+ };
+ 
+-static const double key_width = 60;
+-static const double key_height = 50;
++static const double key_width = 100;
++static const double key_height = 82;
+ 
+ enum keyboard_state {
+ 	KEYBOARD_STATE_DEFAULT,
+@@ -270,6 +272,7 @@
+ 	struct widget *widget;
+ 
+ 	enum keyboard_state state;
++	const struct key *pressed_key;
+ };
+ 
+ static void __attribute__ ((format (printf, 1, 2)))
+@@ -304,40 +307,56 @@
+ }
+ 
+ static void
++rounded_key(cairo_t *cr, double x, double y, double w, double h, double r)
++{
++	/* A compact, softly rounded keycap, with distinct modifier colours. */
++	cairo_new_sub_path(cr);
++	cairo_arc(cr, x+w-r, y+r, r, -1.57079632679, 0);
++	cairo_arc(cr, x+w-r, y+h-r, r, 0, 1.57079632679);
++	cairo_arc(cr, x+r, y+h-r, r, 1.57079632679, 3.14159265359);
++	cairo_arc(cr, x+r, y+r, r, 3.14159265359, 4.71238898038);
++	cairo_close_path(cr);
++}
++
++static void
+ draw_key(struct keyboard *keyboard,
+ 	 const struct key *key,
+ 	 cairo_t *cr,
+ 	 unsigned int row,
+ 	 unsigned int col)
+ {
+-	const char *label;
++	const char *label = label_from_key(keyboard, key);
+ 	cairo_text_extents_t extents;
++	double w = key->width * key_width;
++	double h = key_height;
++	bool accent = keyboard->pressed_key == key || key->key_type == keytype_enter ||
++		(key->key_type == keytype_switch && keyboard->state == KEYBOARD_STATE_UPPERCASE);
++	bool regular = key->key_type == keytype_default || key->key_type == keytype_space;
+ 
+ 	cairo_save(cr);
+-	cairo_rectangle(cr,
+-			col * key_width, row * key_height,
+-			key->width * key_width, key_height);
+-	cairo_clip(cr);
+-
+-	/* Paint frame */
+-	cairo_rectangle(cr,
+-			col * key_width, row * key_height,
+-			key->width * key_width, key_height);
+-	cairo_set_line_width(cr, 3);
+-	cairo_stroke(cr);
+-
+-	/* Paint text */
+-	label = label_from_key(keyboard, key);
++	cairo_translate(cr, col * key_width, row * key_height);
++	rounded_key(cr, 5, 7, w-10, h-10, 13);
++	cairo_set_source_rgba(cr, 0, 0, 0, 0.30);
++	cairo_fill(cr);
++	rounded_key(cr, 5, 4, w-10, h-10, 13);
++	if (accent)
++		cairo_set_source_rgb(cr, 0.28, 0.74, 0.73);
++	else if (regular)
++		cairo_set_source_rgb(cr, 0.89, 0.92, 0.95);
++	else
++		cairo_set_source_rgb(cr, 0.31, 0.37, 0.43);
++	cairo_fill(cr);
++
++	cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
++	cairo_set_font_size(cr, key->key_type == keytype_default || key->key_type == keytype_backspace ? 32 : 23);
+ 	cairo_text_extents(cr, label, &extents);
+-
+-	cairo_translate(cr,
+-			col * key_width,
+-			row * key_height);
+-	cairo_translate(cr,
+-			(key->width * key_width - extents.width) / 2,
+-			(key_height - extents.y_bearing) / 2);
++	cairo_move_to(cr, (w-extents.width)/2-extents.x_bearing,
++		      (h-extents.height)/2-extents.y_bearing-1);
++	if (regular || accent)
++		cairo_set_source_rgb(cr, 0.08, 0.14, 0.19);
++	else
++		cairo_set_source_rgb(cr, 0.97, 0.98, 1);
+ 	cairo_show_text(cr, label);
+-
+ 	cairo_restore(cr);
+ }
+ 
+@@ -383,7 +402,7 @@
+ 	cairo_translate(cr, allocation.x, allocation.y);
+ 
+ 	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+-	cairo_set_source_rgba(cr, 1, 1, 1, 0.75);
++	cairo_set_source_rgb(cr, 0.10, 0.15, 0.20);
+ 	cairo_rectangle(cr, 0, 0, layout->columns * key_width, layout->rows * key_height);
+ 	cairo_paint(cr);
+ 
+@@ -539,6 +558,10 @@
+ {
+ 	const char *label = NULL;
+ 
++	keyboard->pressed_key = state == WL_POINTER_BUTTON_STATE_PRESSED ? key : NULL;
++	if (!keyboard->keyboard->context)
++		return;
++
+ 	switch(keyboard->state) {
+ 	case KEYBOARD_STATE_DEFAULT :
+ 		label = key->label;
+@@ -571,7 +594,10 @@
+ 			if (strlen(keyboard->keyboard->preedit_string) == 0) {
+ 				delete_before_cursor(keyboard->keyboard);
+ 			} else {
+-				keyboard->keyboard->preedit_string[strlen(keyboard->keyboard->preedit_string) - 1] = '\0';
++				char *p = keyboard->keyboard->preedit_string;
++				size_t n = strlen(p);
++				do { --n; } while (n > 0 && ((unsigned char)p[n] & 0xc0) == 0x80);
++				p[n] = '\0';
+ 				virtual_keyboard_send_preedit(keyboard->keyboard, -1);
+ 			}
+ 			break;
+@@ -688,6 +714,8 @@
+ 	x -= allocation.x;
+ 	y -= allocation.y;
+ 
++	if (x < 0 || y < 0 || x >= layout->columns * key_width || y >= layout->rows * key_height)
++		return;
+ 	row = y / key_height;
+ 	col = x / key_width + row * layout->columns;
+ 	for (i = 0; i < layout->count; ++i) {
+@@ -718,6 +746,8 @@
+ 	x -= allocation.x;
+ 	y -= allocation.y;
+ 
++	if (x < 0 || y < 0 || x >= layout->columns * key_width || y >= layout->rows * key_height)
++		return;
+ 	row = (int)y / key_height;
+ 	col = (int)x / key_width + row * layout->columns;
+ 	for (i = 0; i < layout->count; ++i) {
+@@ -821,8 +851,7 @@
+ 
+ 	layout = get_current_layout(keyboard);
+ 
+-	if (keyboard->surrounding_text)
+-		dbg("Surrounding text updated: %s\n", keyboard->surrounding_text);
++	/* Do not log surrounding text or keyboard input. */
+ 
+ 	window_schedule_resize(keyboard->keyboard->window,
+ 			       layout->columns * key_width,
+@@ -873,6 +902,7 @@
+ 	const struct layout *layout;
+ 
+ 	keyboard->keyboard->state = KEYBOARD_STATE_DEFAULT;
++	keyboard->keyboard->pressed_key = NULL;
+ 
+ 	if (keyboard->context)
+ 		zwp_input_method_context_v1_destroy(keyboard->context);

@@ -1,4 +1,4 @@
-# Nord Kiosk – 0.1.5 (experimental)
+# Nord Kiosk – 0.1.6 (experimental)
 
 Separate Home Assistant OS app for a local display, focused on Intel x86-64 mini PCs with HDMI and USB HID touch. Uses Debian Chromium and Weston/Wayland; does not alter HAOS, Nord Dashboard or its GitHub repository.
 
@@ -68,3 +68,7 @@ In 0.1.4, desktop_mode now explicitly requests Wayland text-input v1. Turn test_
 
 ### Google Input Tools trial
 Set desktop_mode=true and google_keyboard=setup. A separate Linux user and Chromium profile show a loopback-only local test page with the standard browser toolbar. Google Input Tools is requested from the official Chrome Web Store by policy; all other extensions and normal website navigation remain blocked. Wait for installation, select Danish in the extension options, then enable Danish using its toolbar icon. Do not enter personal data, passwords or HA credentials. Set google_keyboard=kiosk to test the same profile in fullscreen. Set google_keyboard=off and test_screen=false to return to the original HA dashboard and browser profile; the Google trial policy is removed. No extension access to HA is enabled by this feature. Google extension functionality and policy behavior still need physical testing.
+
+
+### Danish Nord keyboard (experimental)
+Set google_keyboard=off, desktop_mode=true, nord_keyboard=true, test_screen=true. The custom input panel is a separate MIT-licensed build of Weston 14.0.2's keyboard client with original dark styling, Danish QWERTY letters and a separate number pad; it retains Weston's Wayland input method protocol. Target: 1920x1080; the fixed logical size may be too wide on smaller screens. Test lower/uppercase, æøå, numbers, symbols, deletion, Enter and focus changes using test data only. It retains upstream text composition semantics. Return to the unmodified keyboard by turning nord_keyboard off; turn test_screen off when ordinary typing is verified. No web extension and no change to GPU, device permissions or HAOS.

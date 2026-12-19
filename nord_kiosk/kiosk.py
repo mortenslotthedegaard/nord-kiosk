@@ -34,7 +34,7 @@ DEFAULTS = {
     "dashboard_url": "http://homeassistant",
     "display_output": "auto", "resolution": "auto", "refresh_rate": 0,
     "gpu_device": "auto", "touch_device": "auto", "keyboard_device": "auto",
-    "software_rendering": False, "screen_timeout": 0, "test_screen": False, "touch_reconnect": False, "desktop_mode": False, "google_keyboard": "off",
+    "software_rendering": False, "screen_timeout": 0, "test_screen": False, "touch_reconnect": False, "desktop_mode": False, "google_keyboard": "off", "nord_keyboard": False,
 }
 
 
@@ -64,9 +64,11 @@ def validate(raw):
     cfg["screen_timeout"] = timeout
     if not isinstance(cfg["software_rendering"], bool):
         raise ValueError("software_rendering must be boolean")
-    for flag in ("test_screen", "touch_reconnect", "desktop_mode"):
+    for flag in ("test_screen", "touch_reconnect", "desktop_mode", "nord_keyboard"):
         if not isinstance(cfg[flag], bool):
             raise ValueError(f"{flag} must be boolean")
+    if cfg["nord_keyboard"] and not cfg["desktop_mode"]:
+        raise ValueError("Enable desktop_mode before using Nord keyboard")
     if cfg["google_keyboard"] not in ("off", "setup", "kiosk"):
         raise ValueError("Invalid Google keyboard test mode")
     if cfg["google_keyboard"] != "off" and not cfg["desktop_mode"]:
@@ -138,7 +140,7 @@ def weston_config(cfg, target):
     if cfg["desktop_mode"]:
         lines += ["", "[shell]", "panel-position=none", "locking=false",
                   "background-color=0xff000000", "", "[input-method]",
-                  "path=/usr/libexec/weston-keyboard"]
+                  "path=" + ("/usr/local/libexec/nord-keyboard" if cfg["nord_keyboard"] else "/usr/libexec/weston-keyboard")]
     if target and cfg["resolution"] != "auto":
         mode = cfg["resolution"]
         if cfg["refresh_rate"]:

@@ -1,3 +1,8 @@
+# 0.1.6 (experimental)
+- Optional original Nord keyboard styling and Danish letter layout, separate numeric layout, built from Weston 14.0.2 open-source keyboard.
+- Retain native IME and existing unmodified keyboard as fallback. No browser extension needed.
+- UTF-8 preedit backspace guard and no surrounding text logging.
+
 # 0.1.5 (experimental)
 - Optional isolated Google Input Tools keyboard trial. Force-install only official extension, block other browsing, use separate Linux account and profile, loopback-only test page.
 - Default off; stable kiosk and native keyboard unchanged.

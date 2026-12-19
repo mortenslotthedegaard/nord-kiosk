@@ -100,6 +100,13 @@ class ConfigurationTests(unittest.TestCase):
         for cfg in [{"google_keyboard": "unknown"}, {"google_keyboard": "setup"}]:
             with self.assertRaises(ValueError):
                 kiosk.validate(cfg)
+    def test_nord_keyboard_option(self):
+        cfg = kiosk.validate({"desktop_mode": True, "nord_keyboard": True})
+        self.assertIn("path=/usr/local/libexec/nord-keyboard", kiosk.weston_config(cfg, None))
+        cfg = kiosk.validate({"desktop_mode": True})
+        self.assertIn("path=/usr/libexec/weston-keyboard", kiosk.weston_config(cfg, None))
+        with self.assertRaises(ValueError):
+            kiosk.validate({"nord_keyboard": True})
     def test_weston_mode(self):
         cfg = kiosk.validate({"resolution": "1920x1080", "refresh_rate": 120})
         text = kiosk.weston_config(cfg, "HDMI-A-1")

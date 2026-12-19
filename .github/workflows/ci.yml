@@ -8,7 +8,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Python tests
@@ -17,4 +17,4 @@ jobs:
         run: docker build --pull --tag nord-kiosk:test ./nord_kiosk
       - name: Verify installed packages
         run: |
-          docker run --rm --entrypoint sh nord-kiosk:test -c 'chromium --version && weston --version && command -v seatd && test -u /usr/lib/chromium/chrome-sandbox && id kiosk && test -r /etc/fonts/fonts.conf && command -v dbus-run-session && gosu kiosk fc-match sans-serif && test -r /opt/nord-kiosk/test-screen.html && test -x /usr/libexec/weston-keyboard && test -r /usr/share/X11/xkb/symbols/dk'
+          docker run --rm --entrypoint sh nord-kiosk:test -c 'chromium --version && weston --version && command -v seatd && test -u /usr/lib/chromium/chrome-sandbox && id kiosk && test -r /etc/fonts/fonts.conf && command -v dbus-run-session && gosu kiosk fc-match sans-serif && test -r /opt/nord-kiosk/test-screen.html && test -x /usr/libexec/weston-keyboard && test -x /usr/local/libexec/nord-keyboard && ! ldd /usr/local/libexec/nord-keyboard | grep "not found" && test -r /usr/share/X11/xkb/symbols/dk'
